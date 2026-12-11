@@ -9,6 +9,8 @@
 #         exports/baseline_results.csv (to compare with the baselines)
 # Output: exports/ml_results.csv
 #         exports/ridge_coefficients.csv (what drives demand)
+#         exports/forecasts_last_window.csv (forecasts of the last window,
+#                                            used by 04_purchase_simulation.py)
 #
 # Models:
 #     Ridge             = linear regression with L2 regularization (Module 6)
@@ -117,6 +119,7 @@ def backtest(df, features):
     n_days = len(dates)
     rows = []
     last_ridge = None
+    last_window = None   # forecasts of the last window (saved for step 04)
 
     for fold in range(N_FOLDS):
         test_start = dates[n_days - (N_FOLDS - fold) * HORIZON]
@@ -142,6 +145,11 @@ def backtest(df, features):
         X_train = train[features].fillna(0)
         X_test = test[features].fillna(0)
 
+        # In the last window, keep the forecasts of each model
+        is_last_fold = fold == N_FOLDS - 1
+        if is_last_fold:
+            last_window = test[["item_id", "date", "sell_price", "units"]].copy()
+
         for name, model in make_models().items():
             model.fit(X_train, train["units"])
             forecast = model.predict(X_test)
@@ -161,8 +169,10 @@ def backtest(df, features):
 
             if name == "ridge":
                 last_ridge = model
+            if is_last_fold:
+                last_window[name] = forecast
 
-    return pd.DataFrame(rows), last_ridge
+    return pd.DataFrame(rows), last_ridge, last_window
 
 
 # ---------------------------------------------------------------
@@ -186,7 +196,7 @@ def main():
     features = ["lag_28", "lag_35", "mean_7", "mean_28", "sell_price",
                 "price_change", "is_event", "snap"] + weekday_columns
 
-    results, ridge = backtest(df, features)
+    results, ridge, last_window = backtest(df, features)
 
     print("\n--- Error in each test window ---")
     print(results.round(3).to_string(index=False))
@@ -205,7 +215,9 @@ def main():
     Path("exports").mkdir(exist_ok=True)
     results.to_csv("exports/ml_results.csv", index=False)
     coefs.to_csv("exports/ridge_coefficients.csv", index=False)
-    print("\nSaved: exports/ml_results.csv and exports/ridge_coefficients.csv")
+    last_window.to_csv("exports/forecasts_last_window.csv", index=False)
+    print("\nSaved: exports/ml_results.csv, exports/ridge_coefficients.csv")
+    print("       and exports/forecasts_last_window.csv")
 
 
 if __name__ == "__main__":
