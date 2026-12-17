@@ -29,7 +29,7 @@ STORE = "CA_1"
 CATEGORY = "FOODS"
 
 # --- Assumptions (not in the data) ---
-LEAD_TIME = 3         # days between placing an order and receiving it
+LEAD_TIME = 3          # days between placing an order and receiving it
 REVIEW_DAYS = 7        # the buyer places orders once a week
 Z = 1.65               # safety stock for about 95% service level
 HOLDING_RATE = 0.25    # holding cost per year, as a share of the price
@@ -153,6 +153,7 @@ def run_simulation(data):
             lost_cost = result["lost"] * price * LOST_MARGIN
 
             row = {"item_id": item_id, "method": method, "price": price}
+            row["avg_daily_forecast"] = forecast.mean()   # used by the app
             row.update(result)
             row["holding_cost"] = holding_cost
             row["lost_sales_cost"] = lost_cost
