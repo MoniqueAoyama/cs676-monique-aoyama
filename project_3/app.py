@@ -85,14 +85,20 @@ if "messages" not in st.session_state:
     st.session_state.messages = []   # full conversation sent to Claude
     st.session_state.chat = []       # only the text shown on the screen
 
+
+# Streamlit reads "$...$" as a math formula, so the "$" signs are escaped
+def show_text(text):
+    st.markdown(text.replace("$", "\\$"))
+
+
 for role, text in st.session_state.chat:
     with st.chat_message(role):
-        st.markdown(text)
+        show_text(text)
 
 question = st.chat_input("Ask a question about the plan")
 if question:   # runs only when the user sends a question
     with st.chat_message("user"):
-        st.markdown(question)
+        show_text(question)
     st.session_state.chat.append(("user", question))
     before = len(st.session_state.messages)   # to undo this question if it fails
     st.session_state.messages.append({"role": "user", "content": question})
@@ -104,5 +110,5 @@ if question:   # runs only when the user sends a question
             except Exception as error:
                 answer = f"The copilot could not answer: {error}"
                 st.session_state.messages = st.session_state.messages[:before]
-        st.markdown(answer)
+        show_text(answer)
     st.session_state.chat.append(("assistant", answer))
